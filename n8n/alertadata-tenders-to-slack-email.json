@@ -1,0 +1,295 @@
+{
+  "name": "Alertadata — Daily Public Tenders Digest to Slack & Email",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Alertadata -> Slack & Email Daily Digest\n\nDownloads public tenders and building permits from **Alertadata** (`https://alertadata.com/buscador-muestra.json`), filters by country, type, category, and keyword, and sends a clean daily digest to Slack and/or Email.\n\n### Setup (2 minutes)\n1. Open **Set Filters** and customize `country_code` (e.g. `ES,PT`, `US,CA`, or empty for all), `record_type` (`tender` / `permit`), `category_filter`, `keyword`, and `max_items_in_digest`.\n2. Connect your **Slack** credential in **Send Slack Digest** (and select your channel), and/or your **SMTP** credential in **Send Email Digest**.\n3. Disable either Slack or Email if you only need one delivery channel.\n4. Click **Test workflow**, check the digest, and activate.\n\nFull daily packs & alerts: https://alertadata.com/catalog?ref=n8n",
+        "height": 350,
+        "width": 450,
+        "color": 4
+      },
+      "id": "ad-digest-note-1",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "ad-digest-trigger-1",
+      "name": "Every Morning (08:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-country",
+              "name": "country_code",
+              "value": "ES,PT",
+              "type": "string"
+            },
+            {
+              "id": "cfg-type",
+              "name": "record_type",
+              "value": "tender",
+              "type": "string"
+            },
+            {
+              "id": "cfg-category",
+              "name": "category_filter",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-keyword",
+              "name": "keyword",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max",
+              "name": "max_items_in_digest",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "cfg-endpoint",
+              "name": "endpoint_url",
+              "value": "https://alertadata.com/buscador-muestra.json",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-digest-set-1",
+      "name": "Set Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -180,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.endpoint_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "ad-digest-http-1",
+      "name": "Fetch Alertadata Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Set Filters').first().json;\nconst payload = $input.first().json;\nconst items = Array.isArray(payload.items) ? payload.items : [];\n\nconst countries = String(cfg.country_code || '')\n  .split(',')\n  .map(s => s.trim().toUpperCase())\n  .filter(Boolean);\nconst recordType = String(cfg.record_type || '').trim().toLowerCase();\nconst categoryFilter = String(cfg.category_filter || '').trim().toLowerCase();\nconst keyword = String(cfg.keyword || '').trim().toLowerCase();\nconst maxItems = Math.max(1, Number(cfg.max_items_in_digest || 15));\n\nconst matched = items.filter((item) => {\n  const code = String(item.c || '').trim().toUpperCase();\n  const type = String(item.k || '').trim().toLowerCase();\n  const catEn = String(item.cat_en || '').trim().toLowerCase();\n  const catLocal = String(item.cat || '').trim().toLowerCase();\n  const text = [item.t, item.org, item.loc, item.cat_en, item.cat].join(' ').toLowerCase();\n\n  if (countries.length > 0 && !countries.includes(code)) return false;\n  if (recordType && type !== recordType) return false;\n  if (categoryFilter && !catEn.includes(categoryFilter) && !catLocal.includes(categoryFilter)) return false;\n  if (keyword && !text.includes(keyword)) return false;\n  return true;\n});\n\nmatched.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));\nconst top = matched.slice(0, maxItems);\nconst scopeLabel = countries.length ? countries.join(', ') : 'All countries';\n\nconst slackLines = [\n  '*Alertadata Daily Digest* (' + scopeLabel + ') — *' + matched.length + ' matching records*'\n];\nfor (const r of top) {\n  const amountPart = r.a ? ' | ' + r.a : '';\n  slackLines.push(\n    '• [' + (r.c || '') + ' · ' + (r.d || '') + '] *' + (r.t || '') + '*\\n  ' +\n    (r.org || '') + ' (' + (r.loc || '') + ') — ' + (r.cat_en || r.cat || '') + amountPart + ' · _' + (r.src || '') + '_'\n  );\n}\nslackLines.push('\\nFull daily datasets: https://alertadata.com/catalog?ref=n8n');\n\nconst esc = (s) => String(s || '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst htmlRows = top.map((r) => (\n  '<tr>' +\n    '<td>' + esc(r.d) + '</td>' +\n    '<td>' + esc(r.c) + '</td>' +\n    '<td>' + esc(r.cat_en || r.cat) + '</td>' +\n    '<td>' + esc(r.org) + ' (' + esc(r.loc) + ')</td>' +\n    '<td>' + esc(r.t) + '</td>' +\n    '<td>' + esc(r.src) + '</td>' +\n  '</tr>'\n)).join('');\n\nconst emailHtml =\n  '<h2>Alertadata Daily Digest (' + esc(scopeLabel) + ')</h2>' +\n  '<p>Found <strong>' + matched.length + '</strong> matching records (showing top ' + top.length + ').</p>' +\n  '<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:sans-serif;font-size:13px;\">' +\n  '<thead><tr><th>Date</th><th>Country</th><th>Category</th><th>Organisation</th><th>Title</th><th>Source</th></tr></thead>' +\n  '<tbody>' + htmlRows + '</tbody></table>' +\n  '<p><a href=\"https://alertadata.com/catalog?ref=n8n\">Explore full daily datasets on Alertadata</a></p>';\n\nconst emailText = slackLines.join('\\n').replace(/\\*/g, '').replace(/_/g, '');\n\nreturn [{\n  json: {\n    match_count: matched.length,\n    shown_count: top.length,\n    updated_at: payload.updated_at || '',\n    subject: 'Alertadata Daily Digest: ' + matched.length + ' matches (' + scopeLabel + ')',\n    slack_text: slackLines.join('\\n'),\n    email_html: emailHtml,\n    email_text: emailText\n  }\n}];"
+      },
+      "id": "ad-digest-code-1",
+      "name": "Filter & Build Daily Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-match-count",
+              "leftValue": "={{ $json.match_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ad-digest-if-1",
+      "name": "Any Matches Today?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.slack_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "ad-digest-slack-1",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@example.com",
+        "toEmail": "team@example.com",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.email_text }}",
+        "html": "={{ $json.email_html }}",
+        "options": {}
+      },
+      "id": "ad-digest-email-1",
+      "name": "Send Email Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        740,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Every Morning (08:30)": {
+      "main": [
+        [
+          {
+            "node": "Set Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Filters": {
+      "main": [
+        [
+          {
+            "node": "Fetch Alertadata Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Alertadata Feed": {
+      "main": [
+        [
+          {
+            "node": "Filter & Build Daily Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Build Daily Digest": {
+      "main": [
+        [
+          {
+            "node": "Any Matches Today?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Matches Today?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "alertadata"
+    },
+    {
+      "name": "public-tenders"
+    },
+    {
+      "name": "slack"
+    },
+    {
+      "name": "email"
+    }
+  ]
+}

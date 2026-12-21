@@ -1,0 +1,384 @@
+{
+  "name": "Alertadata — Daily Public Tenders & Permits to Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Alertadata -> Google Sheets\n\nAutomatically downloads daily public tenders and building permits from **Alertadata** (`https://alertadata.com/buscador-muestra.json`), filters them by country, record type, category or keyword, and appends/updates rows in Google Sheets.\n\n### Setup (2 minutes)\n1. Open **Set Filters** and set `country_code` (e.g. `ES`, `ES,PT`, or leave empty for all 12 countries), `record_type` (`tender`, `permit`, or empty), `category_filter`, and `keyword`.\n2. Open **Append or Update Google Sheets**, connect your Google Sheets account, and select your target spreadsheet and tab.\n3. Add these column headers in row 1 of your sheet:\n   `record_id`, `date`, `country_code`, `country`, `record_type`, `category`, `location`, `organisation`, `title`, `source`, `amount`\n4. Click **Test workflow**, verify the rows, and switch the workflow **Active**.\n\nFull daily datasets (1.5M+ records): https://alertadata.com/catalog?ref=n8n",
+        "height": 360,
+        "width": 440,
+        "color": 4
+      },
+      "id": "ad-sheets-note-1",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "ad-sheets-trigger-1",
+      "name": "Every Morning (08:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-country",
+              "name": "country_code",
+              "value": "ES",
+              "type": "string"
+            },
+            {
+              "id": "cfg-type",
+              "name": "record_type",
+              "value": "tender",
+              "type": "string"
+            },
+            {
+              "id": "cfg-category",
+              "name": "category_filter",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-keyword",
+              "name": "keyword",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-endpoint",
+              "name": "endpoint_url",
+              "value": "https://alertadata.com/buscador-muestra.json",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-sheets-set-1",
+      "name": "Set Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.endpoint_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "ad-sheets-http-1",
+      "name": "Fetch Alertadata Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Set Filters').first().json;\nconst payload = $input.first().json;\nconst items = Array.isArray(payload.items) ? payload.items : [];\n\nconst countries = String(cfg.country_code || '')\n  .split(',')\n  .map(s => s.trim().toUpperCase())\n  .filter(Boolean);\nconst recordType = String(cfg.record_type || '').trim().toLowerCase();\nconst categoryFilter = String(cfg.category_filter || '').trim().toLowerCase();\nconst keyword = String(cfg.keyword || '').trim().toLowerCase();\n\nconst seen = new Set();\nconst results = [];\n\nfor (const item of items) {\n  const code = String(item.c || '').trim().toUpperCase();\n  const type = String(item.k || '').trim().toLowerCase();\n  const catEn = String(item.cat_en || '').trim();\n  const catLocal = String(item.cat || '').trim();\n  const title = String(item.t || '').trim();\n  const org = String(item.org || '').trim();\n  const loc = String(item.loc || '').trim();\n  const date = String(item.d || '').trim();\n  const source = String(item.src || '').trim();\n\n  if (countries.length > 0 && !countries.includes(code)) continue;\n  if (recordType && type !== recordType) continue;\n  if (\n    categoryFilter &&\n    !catEn.toLowerCase().includes(categoryFilter) &&\n    !catLocal.toLowerCase().includes(categoryFilter)\n  ) continue;\n  if (keyword) {\n    const haystack = (title + ' ' + org + ' ' + loc + ' ' + catEn + ' ' + catLocal).toLowerCase();\n    if (!haystack.includes(keyword)) continue;\n  }\n\n  const recordId = [code, date, org.slice(0, 40), title.slice(0, 60)]\n    .join('|')\n    .toLowerCase()\n    .replace(/\\s+/g, ' ');\n  if (seen.has(recordId)) continue;\n  seen.add(recordId);\n\n  results.push({\n    json: {\n      record_id: recordId,\n      date,\n      country_code: code,\n      country: String(item.cn_en || item.cn || '').trim(),\n      record_type: type,\n      category: catEn || catLocal,\n      location: loc,\n      organisation: org,\n      title,\n      source,\n      amount: String(item.a || '').trim()\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "ad-sheets-code-1",
+      "name": "Filter & Normalize Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-title",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ad-sheets-if-1",
+      "name": "Has Matching Records?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tenders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "record_id": "={{ $json.record_id }}",
+            "date": "={{ $json.date }}",
+            "country_code": "={{ $json.country_code }}",
+            "country": "={{ $json.country }}",
+            "record_type": "={{ $json.record_type }}",
+            "category": "={{ $json.category }}",
+            "location": "={{ $json.location }}",
+            "organisation": "={{ $json.organisation }}",
+            "title": "={{ $json.title }}",
+            "source": "={{ $json.source }}",
+            "amount": "={{ $json.amount }}"
+          },
+          "matchingColumns": [
+            "record_id"
+          ],
+          "schema": [
+            {
+              "id": "record_id",
+              "displayName": "record_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "country_code",
+              "displayName": "country_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "record_type",
+              "displayName": "record_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "organisation",
+              "displayName": "organisation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-sheets-gs-1",
+      "name": "Append or Update Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Every Morning (08:00)": {
+      "main": [
+        [
+          {
+            "node": "Set Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Filters": {
+      "main": [
+        [
+          {
+            "node": "Fetch Alertadata Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Alertadata Feed": {
+      "main": [
+        [
+          {
+            "node": "Filter & Normalize Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Normalize Records": {
+      "main": [
+        [
+          {
+            "node": "Has Matching Records?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Matching Records?": {
+      "main": [
+        [
+          {
+            "node": "Append or Update Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "alertadata"
+    },
+    {
+      "name": "public-tenders"
+    },
+    {
+      "name": "google-sheets"
+    }
+  ]
+}

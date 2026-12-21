@@ -1,0 +1,182 @@
+{
+  "name": "Alertadata — Daily Public Tenders & Permits to Google Sheets & Slack",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": false,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://alertadata.com/descargas/muestra-alertadata.csv",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Accept",
+            "value": "text/csv"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": false,
+        "followRedirect": true,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "Downloads the public Alertadata CSV feed (columns: title, record_type, country_code, country, location, category, organisation, source, date)."
+      }
+    },
+    {
+      "id": 2,
+      "module": "csv:ParseCSV",
+      "version": 1,
+      "parameters": {
+        "delimiterType": "comma",
+        "colCount": 9,
+        "containsHeaders": true
+      },
+      "mapper": {
+        "csv": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        },
+        "notes": "Parses the 9 CSV columns: col1=title, col2=record_type, col3=country_code, col4=country, col5=location, col6=category, col7=organisation, col8=source, col9=date."
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "google-sheets:addRow",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Filter by Country & Record Type (default: ES tenders)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{2.col3}}",
+                      "b": "ES",
+                      "o": "text:equal:ci"
+                    },
+                    {
+                      "a": "{{2.col2}}",
+                      "b": "tender",
+                      "o": "text:equal:ci"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "from": "drive",
+                "mode": "select",
+                "spreadsheetId": "YOUR_GOOGLE_SHEET_ID",
+                "sheetId": "Tenders",
+                "includesHeaders": true,
+                "valueInputOption": "USER_ENTERED",
+                "values": {
+                  "0": "{{2.col9}}",
+                  "1": "{{2.col3}}",
+                  "2": "{{2.col4}}",
+                  "3": "{{2.col2}}",
+                  "4": "{{2.col6}}",
+                  "5": "{{2.col5}}",
+                  "6": "{{2.col7}}",
+                  "7": "{{2.col1}}",
+                  "8": "{{2.col8}}"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 920,
+                  "y": -120
+                },
+                "notes": "Appends matching rows to Google Sheets (date, country_code, country, record_type, category, location, organisation, title, source)."
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "slack:CreateMessage",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Filter by Country & Record Type (default: ES tenders)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{2.col3}}",
+                      "b": "ES",
+                      "o": "text:equal:ci"
+                    },
+                    {
+                      "a": "{{2.col2}}",
+                      "b": "tender",
+                      "o": "text:equal:ci"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "channelType": "public",
+                "channel": "YOUR_SLACK_CHANNEL_ID",
+                "text": "*[{{2.col3}} · {{2.col9}}]* {{2.col1}}\n{{2.col7}} ({{2.col5}}) — {{2.col6}} · _{{2.col8}}_\nFull daily datasets: https://alertadata.com/catalog?ref=make"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 920,
+                  "y": 120
+                },
+                "notes": "Sends matching records to Slack. You can swap this module for Email (SMTP/Gmail) if you prefer email alerts."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}
