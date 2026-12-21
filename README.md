@@ -19,6 +19,16 @@ Ready-to-import, free workflow templates for **n8n** and **Make** that monitor d
 
 ---
 
+## Spreadsheet templates (Excel, Google Sheets, Power BI)
+
+| Tool | File | What it does |
+| --- | --- | --- |
+| **Excel** | [`spreadsheets/alertadata-licitaciones-empresas.xlsx`](spreadsheets/alertadata-licitaciones-empresas.xlsx) | Ready-to-open workbook with 50 real Spanish tenders, 50 BORME company events and 50 job postings, filters on, and live summary formulas. |
+| **Google Sheets** | [`spreadsheets/google-sheets/`](spreadsheets/google-sheets/) | One-click import workbook plus copy-paste `=IMPORTDATA()` formulas for live CSV data ([ES](spreadsheets/google-sheets/GOOGLE_SHEETS_ES.md) · [EN](spreadsheets/google-sheets/GOOGLE_SHEETS_EN.md)). |
+| **Power BI** | [`spreadsheets/POWER_BI_EN.md`](spreadsheets/POWER_BI_EN.md) | Connect the free sample or a full Gumroad pack (CSV/JSONL) in 3 steps ([ES](spreadsheets/POWER_BI_ES.md)). |
+
+---
+
 ## 1-Click Import Guide
 
 ### Import into n8n
