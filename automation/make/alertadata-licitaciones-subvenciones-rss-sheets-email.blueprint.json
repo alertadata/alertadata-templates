@@ -1,0 +1,115 @@
+{
+  "name": "Alertadata — Licitaciones y Subvenciones RSS a Google Sheets y Correo",
+  "flow": [
+    {
+      "id": 1,
+      "module": "rss:TriggerNewArticle",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://alertadata.com/rss/licitaciones-espana.xml",
+        "gzip": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "Lee el canal RSS de Licitaciones España de Alertadata. También puedes cambiar la URL por https://alertadata.com/rss/subvenciones.xml o https://alertadata.com/rss/borme-empresas.xml."
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "google-sheets:addRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": null
+              },
+              "mapper": {
+                "from": "drive",
+                "mode": "select",
+                "includesHeaders": true,
+                "tableFirstRow": "A1:Z1",
+                "valueInputOption": "USER_ENTERED",
+                "values": {
+                  "0": "{{1.datePublished}}",
+                  "1": "{{1.title}}",
+                  "2": "{{1.description}}",
+                  "3": "{{1.url}}",
+                  "4": "{{1.id}}"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": -120
+                },
+                "notes": "Conecta tu cuenta de Google Sheets y selecciona una hoja con columnas: fecha, titulo, descripcion, enlace, guid."
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "email:ActionSendEmail",
+              "version": 6,
+              "parameters": {
+                "account": null
+              },
+              "mapper": {
+                "to": [
+                  "destino@tudominio.com"
+                ],
+                "subject": "Alertadata · Nueva oportunidad: {{1.title}}",
+                "contentType": "html",
+                "html": "<p><strong>{{1.title}}</strong></p><p>{{1.description}}</p><p><a href=\"{{1.url}}\">Ver detalle</a> · <a href=\"https://alertadata.com/es/catalog?ref=make\">Catálogo Alertadata</a></p>"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 120
+                },
+                "notes": "Conecta tu cuenta de correo (SMTP/Gmail/Microsoft 365) y sustituye destino@tudominio.com por tu dirección."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}

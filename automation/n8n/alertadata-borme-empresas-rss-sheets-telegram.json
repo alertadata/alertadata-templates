@@ -1,0 +1,229 @@
+{
+  "name": "Alertadata — Registro automático de Empresas BORME (RSS -> Google Sheets y Telegram)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Alertadata · Nuevas Empresas y Actos del BORME (RSS)\n\nDescarga cada mañana el canal RSS del BORME de **Alertadata** (`https://alertadata.com/rss/borme-empresas.xml`), extrae sociedad, acto registral, provincia, boletín y registro, guarda las filas sin duplicados en **Google Sheets** y envía alertas a **Telegram**.\n\n### Configuración en 2 minutos\n1. Crea una hoja en Google Sheets con estas columnas en la fila 1:\n   `guid`, `fecha`, `sociedad`, `acto`, `provincia`, `boletin`, `registro`, `enlace`\n2. Ajusta `provincia` (ej. `MADRID`, `GIRONA`, `BARCELONA`), `tipo_acto` (ej. `Constitución`, `Cambio de objeto social`) o `palabra_clave` en **Configurar filtros**.\n3. Conecta tus credenciales de **Google Sheets** y **Telegram**.\n4. Pulsa **Test workflow** y activa el flujo.\n\n- Canal RSS gratuito: https://alertadata.com/es/rss/?ref=n8n\n- Paquete BORME completo: https://alertadata.gumroad.com/l/ettka/LAUNCH50?ref=n8n",
+        "height": 380,
+        "width": 460,
+        "color": 6
+      },
+      "id": "ad-borme-note-1",
+      "name": "Guía de configuración",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "45 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "ad-borme-trigger",
+      "name": "Cada mañana laborable (08:45)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "provincia",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "tipo_acto",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b3",
+              "name": "palabra_clave",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-borme-filters",
+      "name": "Configurar filtros",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://alertadata.com/rss/borme-empresas.xml"
+      },
+      "id": "ad-borme-rss",
+      "name": "Leer RSS Empresas BORME",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configurar filtros').first().json;\nconst provFilter = (cfg.provincia || '').trim().toLowerCase();\nconst actoFilter = (cfg.tipo_acto || '').trim().toLowerCase();\nconst kwFilter = (cfg.palabra_clave || '').trim().toLowerCase();\n\nconst seen = new Set();\nconst out = [];\n\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const guid = j.guid || j.id || j.title || '';\n  if (seen.has(guid)) continue;\n  seen.add(guid);\n\n  const desc = (j.contentSnippet || j.content || j.description || '').trim();\n  // Formato real del RSS BORME:\n  // \"Sociedad: ... · Acto: ... · Provincia: ... · Boletín: ... · Registro: ...\"\n  const getField = (label) => {\n    const re = new RegExp(label + ':\\\\s*([^·]+)', 'i');\n    const m = desc.match(re);\n    return m ? m[1].trim() : '';\n  };\n\n  const sociedad = getField('Sociedad') || (j.title || '').split('—')[0].trim();\n  const acto = getField('Acto');\n  const provincia = getField('Provincia');\n  const boletin = getField('Boletín');\n  const registro = getField('Registro');\n\n  if (provFilter && !provincia.toLowerCase().includes(provFilter)) continue;\n  if (actoFilter && !acto.toLowerCase().includes(actoFilter)) continue;\n  if (kwFilter && !((sociedad + ' ' + desc).toLowerCase().includes(kwFilter))) continue;\n\n  out.push({\n    json: {\n      guid,\n      fecha: (j.isoDate || j.pubDate || '').slice(0, 10),\n      sociedad,\n      acto,\n      provincia,\n      boletin,\n      registro,\n      enlace: j.link || 'https://alertadata.com/es/sectores/espana?ref=n8n',\n      mensaje_telegram: `BORME · ${sociedad}\\nActo: ${acto} (${provincia})\\nBoletín: ${boletin} · Reg: ${registro}\\nhttps://alertadata.com/es/sectores/espana?ref=n8n`\n    }\n  });\n}\n\nreturn out;"
+      },
+      "id": "ad-borme-code",
+      "name": "Extraer campos BORME y filtrar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "BORME",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "guid": "={{ $json.guid }}",
+            "fecha": "={{ $json.fecha }}",
+            "sociedad": "={{ $json.sociedad }}",
+            "acto": "={{ $json.acto }}",
+            "provincia": "={{ $json.provincia }}",
+            "boletin": "={{ $json.boletin }}",
+            "registro": "={{ $json.registro }}",
+            "enlace": "={{ $json.enlace }}"
+          },
+          "matchingColumns": [
+            "guid"
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-borme-sheets",
+      "name": "Guardar en Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.mensaje_telegram }}",
+        "additionalFields": {
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "ad-borme-telegram",
+      "name": "Notificar por Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        620
+      ]
+    }
+  ],
+  "connections": {
+    "Cada mañana laborable (08:45)": {
+      "main": [
+        [
+          {
+            "node": "Configurar filtros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar filtros": {
+      "main": [
+        [
+          {
+            "node": "Leer RSS Empresas BORME",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer RSS Empresas BORME": {
+      "main": [
+        [
+          {
+            "node": "Extraer campos BORME y filtrar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer campos BORME y filtrar": {
+      "main": [
+        [
+          {
+            "node": "Guardar en Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notificar por Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Alertadata"
+    },
+    {
+      "name": "BORME"
+    },
+    {
+      "name": "Empresas"
+    }
+  ]
+}

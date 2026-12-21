@@ -1,0 +1,182 @@
+{
+  "name": "Alertadata — Muestra CSV Diaria (HTTP -> Parse CSV -> Google Sheets y Correo)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": false,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://alertadata.com/descargas/muestra-alertadata.csv",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Accept",
+            "value": "text/csv"
+          }
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": false,
+        "followRedirect": true,
+        "followAllRedirects": false,
+        "rejectUnauthorized": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "Descarga la muestra pública diaria en CSV de Alertadata (sin clave API). Columnas: title, record_type, country_code, country, location, category, organisation, source, date."
+      }
+    },
+    {
+      "id": 2,
+      "module": "csv:ParseCSV",
+      "version": 1,
+      "parameters": {
+        "delimiterType": "comma",
+        "colCount": 9,
+        "containsHeaders": true
+      },
+      "mapper": {
+        "csv": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        },
+        "notes": "Convierte cada fila del CSV en un registro estructurado de 9 campos."
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "google-sheets:addRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": null
+              },
+              "filter": {
+                "name": "Solo España (ES)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{2.col3}}",
+                      "b": "ES",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "from": "drive",
+                "mode": "select",
+                "includesHeaders": true,
+                "tableFirstRow": "A1:Z1",
+                "valueInputOption": "USER_ENTERED",
+                "values": {
+                  "0": "{{2.col9}}",
+                  "1": "{{2.col3}}",
+                  "2": "{{2.col2}}",
+                  "3": "{{2.col5}}",
+                  "4": "{{2.col6}}",
+                  "5": "{{2.col7}}",
+                  "6": "{{2.col1}}",
+                  "7": "{{2.col8}}"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": -120
+                },
+                "notes": "Filtra por país ES (puedes cambiarlo por PT, BR, CL, CO, US, etc.) y añade las filas a Google Sheets."
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "email:ActionSendEmail",
+              "version": 6,
+              "parameters": {
+                "account": null
+              },
+              "filter": {
+                "name": "Solo licitaciones de España",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{2.col3}}",
+                      "b": "ES",
+                      "o": "text:equal"
+                    },
+                    {
+                      "a": "{{2.col2}}",
+                      "b": "tender",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "destino@tudominio.com"
+                ],
+                "subject": "Alertadata CSV · {{2.col1}}",
+                "contentType": "html",
+                "html": "<p><strong>{{2.col1}}</strong></p><p>{{2.col7}} · {{2.col5}} · {{2.col6}} ({{2.col9}})</p><p>Fuente: {{2.col8}}</p><p><a href=\"https://alertadata.com/es/catalog?ref=make\">Catálogo completo en Alertadata</a></p>"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 120
+                },
+                "notes": "Envía alerta por correo con las licitaciones filtradas. Cambia destino@tudominio.com por tu buzón."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}

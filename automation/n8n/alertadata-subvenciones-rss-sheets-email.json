@@ -1,0 +1,229 @@
+{
+  "name": "Alertadata — Seguimiento diario de Subvenciones Públicas (RSS -> Google Sheets y Correo)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Alertadata · Subvenciones Públicas BDNS (RSS -> Google Sheets)\n\nMonitoriza cada día el canal RSS oficial de subvenciones de **Alertadata** (`https://alertadata.com/rss/subvenciones.xml`), filtra por organismo, estado o palabra clave, guarda sin duplicados en **Google Sheets** y envía un aviso por correo.\n\n### Configuración en 2 minutos\n1. Crea una hoja en Google Sheets con estas columnas en la fila 1:\n   `guid`, `fecha`, `titulo`, `organismo`, `programa`, `estado`, `fuente`, `enlace`\n2. Ajusta tus filtros opcionales en **Configurar filtros**.\n3. Conecta tus credenciales en **Guardar en Google Sheets** y en **Notificar por correo (SMTP)**.\n4. Pulsa **Test workflow** y activa el flujo.\n\n- Canal RSS gratuito: https://alertadata.com/es/rss/?ref=n8n\n- Catálogo completo: https://alertadata.com/es/catalog?ref=n8n",
+        "height": 360,
+        "width": 460,
+        "color": 5
+      },
+      "id": "ad-sub-note-1",
+      "name": "Guía de configuración",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "ad-sub-trigger",
+      "name": "Cada mañana (08:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "organismo",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "estado",
+              "value": "Abierta",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "palabra_clave",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-sub-filters",
+      "name": "Configurar filtros",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://alertadata.com/rss/subvenciones.xml"
+      },
+      "id": "ad-sub-rss",
+      "name": "Leer RSS Subvenciones BDNS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configurar filtros').first().json;\nconst orgFilter = (cfg.organismo || '').trim().toLowerCase();\nconst estadoFilter = (cfg.estado || '').trim().toLowerCase();\nconst kwFilter = (cfg.palabra_clave || '').trim().toLowerCase();\n\nconst seen = new Set();\nconst out = [];\n\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const guid = j.guid || j.id || j.title || '';\n  if (seen.has(guid)) continue;\n  seen.add(guid);\n\n  const titulo = (j.title || '').trim();\n  const desc = (j.contentSnippet || j.content || j.description || '').trim();\n  // Formato real del RSS: \"ORGANISMO · Programa: ... · Estado: Abierta · Fuente: BDNS (España)\"\n  const parts = desc.split('·').map(p => p.trim());\n  const organismo = parts[0] || '';\n  const programa = (parts[1] || '').replace(/^Programa:\\s*/i, '');\n  const estado = (parts[2] || '').replace(/^Estado:\\s*/i, '');\n  const fuente = (parts[3] || '').replace(/^Fuente:\\s*/i, '');\n\n  if (orgFilter && !organismo.toLowerCase().includes(orgFilter)) continue;\n  if (estadoFilter && !estado.toLowerCase().includes(estadoFilter)) continue;\n  if (kwFilter && !((titulo + ' ' + desc).toLowerCase().includes(kwFilter))) continue;\n\n  out.push({\n    json: {\n      guid,\n      fecha: (j.isoDate || j.pubDate || '').slice(0, 10),\n      titulo,\n      organismo,\n      programa,\n      estado,\n      fuente,\n      enlace: j.link || 'https://alertadata.com/es/rss/?ref=n8n'\n    }\n  });\n}\n\nreturn out;"
+      },
+      "id": "ad-sub-code",
+      "name": "Normalizar y filtrar subvenciones",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Subvenciones",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "guid": "={{ $json.guid }}",
+            "fecha": "={{ $json.fecha }}",
+            "titulo": "={{ $json.titulo }}",
+            "organismo": "={{ $json.organismo }}",
+            "programa": "={{ $json.programa }}",
+            "estado": "={{ $json.estado }}",
+            "fuente": "={{ $json.fuente }}",
+            "enlace": "={{ $json.enlace }}"
+          },
+          "matchingColumns": [
+            "guid"
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad-sub-sheets",
+      "name": "Guardar en Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "alertas@tudominio.com",
+        "toEmail": "destino@tudominio.com",
+        "subject": "=Nueva subvención: {{ $json.titulo }}",
+        "text": "=Organismo: {{ $json.organismo }}\nPrograma: {{ $json.programa }}\nEstado: {{ $json.estado }}\nFuente: {{ $json.fuente }}\nEnlace: {{ $json.enlace }}\n\nMás datos en https://alertadata.com/es/catalog?ref=n8n",
+        "options": {}
+      },
+      "id": "ad-sub-email",
+      "name": "Notificar por correo (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        620
+      ]
+    }
+  ],
+  "connections": {
+    "Cada mañana (08:30)": {
+      "main": [
+        [
+          {
+            "node": "Configurar filtros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar filtros": {
+      "main": [
+        [
+          {
+            "node": "Leer RSS Subvenciones BDNS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer RSS Subvenciones BDNS": {
+      "main": [
+        [
+          {
+            "node": "Normalizar y filtrar subvenciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar y filtrar subvenciones": {
+      "main": [
+        [
+          {
+            "node": "Guardar en Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notificar por correo (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Alertadata"
+    },
+    {
+      "name": "Subvenciones"
+    },
+    {
+      "name": "Google Sheets"
+    }
+  ]
+}

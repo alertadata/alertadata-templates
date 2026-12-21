@@ -19,6 +19,24 @@ Ready-to-import, free workflow templates for **n8n** and **Make** that monitor d
 
 ---
 
+---
+
+## RSS & CSV Automation Workflows (`automation/`)
+
+Ready-to-import workflows using Alertadata's daily RSS feeds (`licitaciones-espana.xml`, `subvenciones.xml`, `borme-empresas.xml`) and public CSV feed:
+
+| Platform | File | What it does |
+| --- | --- | --- |
+| **n8n** | [`automation/n8n/alertadata-licitaciones-espana-rss-telegram-email.json`](automation/n8n/alertadata-licitaciones-espana-rss-telegram-email.json) | Daily Spain public tenders (PLACSP RSS) filtered by province/type/keyword -> **Telegram** & **Email (SMTP)**. |
+| **n8n** | [`automation/n8n/alertadata-subvenciones-rss-sheets-email.json`](automation/n8n/alertadata-subvenciones-rss-sheets-email.json) | Daily Spain public grants (BDNS RSS) deduplicated by `guid` -> **Google Sheets** & **Email (SMTP)**. |
+| **n8n** | [`automation/n8n/alertadata-borme-empresas-rss-sheets-telegram.json`](automation/n8n/alertadata-borme-empresas-rss-sheets-telegram.json) | Daily Spain BORME company filings (RSS) parsed into structured columns -> **Google Sheets** & **Telegram**. |
+| **Make** | [`automation/make/alertadata-licitaciones-subvenciones-rss-sheets-email.blueprint.json`](automation/make/alertadata-licitaciones-subvenciones-rss-sheets-email.blueprint.json) | RSS trigger -> Router -> **Google Sheets** & **Email** (works for tenders, grants, or BORME RSS). |
+| **Make** | [`automation/make/alertadata-muestra-csv-borme-sheets-telegram.blueprint.json`](automation/make/alertadata-muestra-csv-borme-sheets-telegram.blueprint.json) | HTTP GET public CSV -> Parse CSV (9 columns) -> Country/type filter -> **Google Sheets** & **Email**. |
+
+Full bilingual setup guides: [`automation/README.md`](automation/README.md) · [`automation/n8n/README.md`](automation/n8n/README.md) · [`automation/make/README.md`](automation/make/README.md).
+
+---
+
 ## Spreadsheet templates (Excel, Google Sheets, Power BI)
 
 | Tool | File | What it does |
