@@ -1,10 +1,13 @@
 # Alertadata Automation Templates (n8n & Make)
 
+> **Alertadata** — Direct-from-source public tenders, employer job postings, building permits, company records & official economic calendar: **53 unique products** (**44** live APIs on Apify · **31** daily CSV/JSON packages on Gumroad · **1,575,507** daily indexed records).
+> **[Website](https://alertadata.com/?ref=github)** · **[Datasets](https://alertadata.com/datasets?ref=github)** · **[AI Agents & MCP](https://alertadata.com/agents?ref=github)** · Support: `soporte@alertadata.com`
+
 Ready-to-import, free workflow templates for **n8n** and **Make** that monitor daily public tenders and building permits from [Alertadata](https://alertadata.com/?ref=templates) and route matching opportunities straight to **Google Sheets**, **Slack**, or **Email**.
 
-- Website: [https://alertadata.com](https://alertadata.com/?ref=templates)
-- Full catalog (EN): [https://alertadata.com/catalog](https://alertadata.com/catalog?ref=templates)
-- Catálogo completo (ES): [https://alertadata.com/es/catalog](https://alertadata.com/es/catalog?ref=templates)
+- Website: [https://alertadata.com/?ref=github](https://alertadata.com/?ref=templates)
+- Full catalog (EN): [https://alertadata.com/catalog?ref=github](https://alertadata.com/catalog?ref=templates)
+- Catálogo completo (ES): [https://alertadata.com/es/catalog?ref=github](https://alertadata.com/es/catalog?ref=templates)
 - Daily Telegram alerts: [https://t.me/alertadata](https://t.me/alertadata)
 
 ---
@@ -98,7 +101,7 @@ The public feed covers **12 countries** and **20 official sources** across tende
 
 The public feeds include a rotating sample of recent records so you can test and run your workflows immediately. When you need full daily coverage across all countries and sources (public tenders, building permits, company registries, job postings, and economic calendar):
 
-- Browse full downloadable packs & APIs: [https://alertadata.com/catalog](https://alertadata.com/catalog?ref=templates)
+- Browse full downloadable packs & APIs: [https://alertadata.com/catalog?ref=github](https://alertadata.com/catalog?ref=templates)
 - Follow daily highlights on Telegram: [https://t.me/alertadata](https://t.me/alertadata)
 - Questions or custom feeds: `soporte@alertadata.com`
 
@@ -117,7 +120,7 @@ Plantillas gratuitas listas para importar en **n8n** y **Make** que descargan ca
 
 Las plantillas conectan con la muestra pública gratuita (12 países y 20 fuentes oficiales, sin clave ni registro). Si necesitas los ficheros diarios completos o alertas a medida por sector y país:
 
-- Catálogo completo en español: [https://alertadata.com/es/catalog](https://alertadata.com/es/catalog?ref=templates)
+- Catálogo completo en español: [https://alertadata.com/es/catalog?ref=github](https://alertadata.com/es/catalog?ref=templates)
 - Canal diario de avisos en Telegram: [https://t.me/alertadata](https://t.me/alertadata)
 - Soporte: `soporte@alertadata.com`
 
