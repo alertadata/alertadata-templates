@@ -1,7 +1,12 @@
 # Alertadata Automation Templates (n8n & Make)
 
-> **Alertadata** — Direct-from-source public tenders, employer job postings, building permits, company records & official economic calendar: **53 unique products** (**44** live APIs on Apify · **31** daily CSV/JSON packages on Gumroad · **1,575,507** daily indexed records).
-> **[Website](https://alertadata.com/?ref=github)** · **[Datasets](https://alertadata.com/datasets?ref=github)** · **[AI Agents & MCP](https://alertadata.com/agents?ref=github)** · Support: `soporte@alertadata.com`
+<!-- alertadata-conversion-start -->
+> **Explore & Download Full Daily Data on Alertadata**
+> - **Interactive live explorer:** [Search public tenders, grants & new companies in your browser](https://alertadata.com/explorer/?ref=github)
+> - **Free updated samples:** [Download fresh CSV/JSON samples](https://alertadata.com/samples?ref=github)
+> - **Full catalog (53 unique products):** [44 live APIs & 31 daily CSV/JSON packs](https://alertadata.com/catalog?ref=github) · [AI Agents & MCP](https://alertadata.com/agents?ref=github)
+> - **Launch offer:** **50% off** with code `LAUNCH50` until 16 March 2027 on standard Gumroad full data packs (excludes Apify API plans and the $9.90 Spain & Portugal starter pack).
+<!-- alertadata-conversion-end -->
 
 Ready-to-import, free workflow templates for **n8n** and **Make** that monitor daily public tenders and building permits from [Alertadata](https://alertadata.com/?ref=templates) and route matching opportunities straight to **Google Sheets**, **Slack**, or **Email**.
 
